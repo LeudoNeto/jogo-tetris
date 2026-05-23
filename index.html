@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tetris | Jogo Premium</title>
+  <meta name="description" content="Jogo de Tetris moderno e interativo criado com HTML e JavaScript puro. Desfrute de gráficos premium, animações suaves e gameplay clássico." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Animated background particles -->
+  <div class="bg-particles" id="bgParticles"></div>
+
+  <!-- Main container -->
+  <div class="game-container">
+
+    <!-- Left Panel: Info -->
+    <aside class="side-panel left-panel">
+      <div class="panel-logo">
+        <h1 class="logo-text">TETRIS</h1>
+        <div class="logo-underline"></div>
+      </div>
+
+      <div class="info-card" id="scoreCard">
+        <div class="info-label">PONTUAÇÃO</div>
+        <div class="info-value" id="score">0</div>
+      </div>
+
+      <div class="info-card" id="levelCard">
+        <div class="info-label">NÍVEL</div>
+        <div class="info-value" id="level">1</div>
+      </div>
+
+      <div class="info-card" id="linesCard">
+        <div class="info-label">LINHAS</div>
+        <div class="info-value" id="lines">0</div>
+      </div>
+
+      <div class="controls-info">
+        <div class="controls-title">CONTROLES</div>
+        <div class="control-item">
+          <span class="key">←→</span>
+          <span class="key-desc">Mover</span>
+        </div>
+        <div class="control-item">
+          <span class="key">↑</span>
+          <span class="key-desc">Girar</span>
+        </div>
+        <div class="control-item">
+          <span class="key">↓</span>
+          <span class="key-desc">Descer</span>
+        </div>
+        <div class="control-item">
+          <span class="key">Space</span>
+          <span class="key-desc">Drop</span>
+        </div>
+        <div class="control-item">
+          <span class="key">P</span>
+          <span class="key-desc">Pausar</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center: Game Board -->
+    <main class="game-board-wrapper">
+      <div class="board-frame">
+        <canvas id="tetrisCanvas" width="300" height="600"></canvas>
+        <!-- Overlay screens -->
+        <div class="overlay" id="startOverlay">
+          <div class="overlay-content">
+            <div class="overlay-icon">🎮</div>
+            <h2 class="overlay-title">PRONTO?</h2>
+            <p class="overlay-subtitle">Pressione ENTER ou clique para começar</p>
+            <button class="btn-start" id="startBtn">INICIAR JOGO</button>
+          </div>
+        </div>
+        <div class="overlay hidden" id="pauseOverlay">
+          <div class="overlay-content">
+            <div class="overlay-icon">⏸️</div>
+            <h2 class="overlay-title">PAUSADO</h2>
+            <p class="overlay-subtitle">Pressione P para continuar</p>
+            <button class="btn-start" id="resumeBtn">CONTINUAR</button>
+          </div>
+        </div>
+        <div class="overlay hidden" id="gameOverOverlay">
+          <div class="overlay-content">
+            <div class="overlay-icon">💀</div>
+            <h2 class="overlay-title">GAME OVER</h2>
+            <p class="overlay-subtitle">Pontuação Final</p>
+            <div class="final-score" id="finalScore">0</div>
+            <button class="btn-start" id="restartBtn">JOGAR NOVAMENTE</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Panel: Next piece + High Score -->
+    <aside class="side-panel right-panel">
+      <div class="next-piece-card">
+        <div class="info-label">PRÓXIMA</div>
+        <div class="next-canvas-wrapper">
+          <canvas id="nextCanvas" width="120" height="120"></canvas>
+        </div>
+      </div>
+
+      <div class="info-card highscore-card">
+        <div class="info-label">RECORDE</div>
+        <div class="info-value" id="highscore">0</div>
+      </div>
+
+      <div class="combo-card hidden" id="comboCard">
+        <div class="info-label">COMBO</div>
+        <div class="combo-value" id="comboValue">x1</div>
+      </div>
+
+      <div class="level-progress-wrapper">
+        <div class="info-label">PROGRESSO</div>
+        <div class="progress-bar-track">
+          <div class="progress-bar-fill" id="progressBar"></div>
+        </div>
+        <div class="progress-text" id="progressText">0 / 10</div>
+      </div>
+
+      <div class="action-buttons">
+        <button class="btn-action" id="pauseBtn" title="Pausar">
+          <span id="pauseIcon">⏸</span>
+        </button>
+        <button class="btn-action" id="restartBtnSide" title="Reiniciar">🔄</button>
+        <button class="btn-action" id="muteBtn" title="Mudo">🔊</button>
+      </div>
+
+      <!-- Mobile controls -->
+      <div class="mobile-controls">
+        <div class="mobile-row">
+          <button class="mobile-btn" id="rotateBtn">↑</button>
+        </div>
+        <div class="mobile-row">
+          <button class="mobile-btn" id="leftBtn">←</button>
+          <button class="mobile-btn" id="downBtn">↓</button>
+          <button class="mobile-btn" id="rightBtn">→</button>
+        </div>
+        <div class="mobile-row">
+          <button class="mobile-btn mobile-drop" id="dropBtn">DROP</button>
+        </div>
+      </div>
+    </aside>
+
+  </div>
+
+  <!-- Line clear effect container -->
+  <div id="floatingTexts"></div>
+
+  <!-- Attract mode overlay: leaderboard + demo -->
+  <div class="attract-overlay hidden" id="attractOverlay">
+    <div class="attract-top">
+      <div class="attract-ranking-title">🏆 TOP 10 PONTUAÇÕES</div>
+      <table class="leaderboard-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>PONTUAÇÃO</th>
+            <th>NÍVEL</th>
+            <th>LINHAS</th>
+            <th>DATA</th>
+          </tr>
+        </thead>
+        <tbody id="leaderboardBody"></tbody>
+      </table>
+    </div>
+    <div class="attract-middle"></div>
+    <div class="attract-bottom">
+      <div class="attract-cta">✨ PRESSIONE QUALQUER TECLA PARA JOGAR ✨</div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
