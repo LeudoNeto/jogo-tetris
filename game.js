@@ -70,6 +70,7 @@ let currentPiece = null;
 let nextPiece    = null;
 let score        = 0;
 let leaderboard  = loadLeaderboard();
+let leaderboardSort = 'score'; // 'score', 'level', or 'lines'
 let highscore    = leaderboard.length > 0 ? leaderboard[0].score : 0;
 let level        = 1;
 let linesCleared = 0;
@@ -140,40 +141,191 @@ function loadLeaderboard() {
   catch (_) { return []; }
 }
 
-function addToLeaderboard(newScore, lvl, lines) {
-  const lb = loadLeaderboard();
-  lb.push({ score: newScore, level: lvl, lines, date: new Date().toLocaleDateString('pt-BR') });
-  lb.sort((a, b) => b.score - a.score);
-  const top10 = lb.slice(0, 10);
-  localStorage.setItem('tetris_lb', JSON.stringify(top10));
-  leaderboard = top10;
-  if (top10.length > 0) {
-    highscore = top10[0].score;
-    localStorage.setItem('tetris_hs', String(highscore));
-  }
-  return top10;
+function addToLeaderboard(newScore, lvl, lines, nickname = '') {
+    const lb = loadLeaderboard();
+    lb.push({ 
+        score: newScore, 
+        level: lvl, 
+        lines, 
+        nickname: nickname.trim().substring(0, 10) // Limit to 10 characters
+    });
+    lb.sort((a, b) => b.score - a.score);
+    const top5 = lb.slice(0, 5);
+    localStorage.setItem('tetris_lb', JSON.stringify(top5));
+    leaderboard = top5;
+    if (top5.length > 0) {
+        highscore = top5[0].score;
+        localStorage.setItem('tetris_hs', String(highscore));
+    }
+    return top5;
+}
+
+function renderLeaderboardTo(tbody) {
+    if (!tbody) return;
+    const medals = ['🥇', '🥈', '🥉'];
+    if (leaderboard.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="lb-empty">Nenhuma pontuação ainda — seja o primeiro!</td></tr>`;
+        return;
+    }
+    tbody.innerHTML = leaderboard.map((e, i) => `
+        <tr class="lb-row ${i < 3 ? 'lb-top' + (i + 1) : ''}">
+            <td class="lb-rank">${medals[i] || '#' + (i + 1)}</td>
+            <td class="lb-nickname">${e.nickname || 'Anônimo'}</td>
+            <td class="lb-score">${e.score.toLocaleString('pt-BR')}</td>
+            <td>${e.level}</td>
+        </tr>
+    `).join('');
 }
 
 function renderLeaderboard() {
-  const tbody = document.getElementById('leaderboardBody');
-  if (!tbody) return;
-  const medals = ['🥇', '🥈', '🥉'];
-  if (leaderboard.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="lb-empty">Nenhuma pontuação ainda — seja o primeiro!</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = leaderboard.map((e, i) => `
-    <tr class="lb-row ${i < 3 ? 'lb-top' + (i + 1) : ''}">
-      <td class="lb-rank">${medals[i] || '#' + (i + 1)}</td>
-      <td class="lb-score">${e.score.toLocaleString('pt-BR')}</td>
-      <td>${e.level}</td>
-      <td>${e.lines}</td>
-      <td class="lb-date">${e.date}</td>
-    </tr>
-  `).join('');
+    const tbody = document.getElementById('leaderboardBody');
+    renderLeaderboardTo(tbody);
 }
 
-// ── Attract-mode timer ────────────────────────────────────────
+   function getLeaderboardSortedBy(key) {
+     const sorted = [...leaderboard];
+     if (key === 'score') {
+       sorted.sort((a, b) => b.score - a.score);
+     } else if (key === 'level') {
+       sorted.sort((a, b) => b.level - a.level);
+     } else if (key === 'lines') {
+       sorted.sort((a, b) => b.lines - a.lines);
+     }
+     return sorted;
+   }
+
+    function renderLeaderboardOverlay() {
+      const tbody = document.getElementById('leaderboardBodyOverlay');
+      const thead = document.querySelector('#leaderboardOverlay table thead');
+      if (!tbody) return;
+      const sorted = getLeaderboardSortedBy(leaderboardSort);
+      const medals = ['🥇', '🥈', '🥉'];
+      if (sorted.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" class="lb-empty">Nenhuma pontuação ainda — seja o primeiro!</td></tr>`;
+        // Update header to have 3 columns
+        let headerHTML = '';
+        if (leaderboardSort === 'score') {
+          headerHTML = `
+            <tr>
+              <th>#</th>
+              <th>NICKNAME</th>
+              <th>PONTUAÇÃO</th>
+            </tr>
+          `;
+        } else if (leaderboardSort === 'level') {
+          headerHTML = `
+            <tr>
+              <th>#</th>
+              <th>NICKNAME</th>
+              <th>NÍVEL</th>
+            </tr>
+          `;
+        } else if (leaderboardSort === 'lines') {
+          headerHTML = `
+            <tr>
+              <th>#</th>
+              <th>NICKNAME</th>
+              <th>LINHAS</th>
+            </tr>
+          `;
+        }
+        thead.innerHTML = headerHTML;
+        return;
+      }
+      
+      // Update header based on sort type
+      let headerHTML = '';
+      if (leaderboardSort === 'score') {
+        headerHTML = `
+          <tr>
+            <th>#</th>
+            <th>NICKNAME</th>
+            <th>PONTUAÇÃO</th>
+          </tr>
+        `;
+      } else if (leaderboardSort === 'level') {
+        headerHTML = `
+          <tr>
+            <th>#</th>
+            <th>NICKNAME</th>
+            <th>NÍVEL</th>
+          </tr>
+        `;
+      } else if (leaderboardSort === 'lines') {
+        headerHTML = `
+          <tr>
+            <th>#</th>
+            <th>NICKNAME</th>
+            <th>LINHAS</th>
+          </tr>
+        `;
+      }
+      thead.innerHTML = headerHTML;
+      
+      // Update rows
+      tbody.innerHTML = sorted.map((e, i) => {
+        let rowHTML = '';
+        if (leaderboardSort === 'score') {
+          rowHTML = `
+            <tr class="lb-row ${i < 3 ? 'lb-top' + (i + 1) : ''}">
+              <td class="lb-rank">${medals[i] || '#' + (i + 1)}</td>
+              <td class="lb-nickname">${e.nickname || 'Anônimo'}</td>
+              <td class="lb-score">${e.score.toLocaleString('pt-BR')}</td>
+            </tr>
+          `;
+        } else if (leaderboardSort === 'level') {
+          rowHTML = `
+            <tr class="lb-row ${i < 3 ? 'lb-top' + (i + 1) : ''}">
+              <td class="lb-rank">${medals[i] || '#' + (i + 1)}</td>
+              <td class="lb-nickname">${e.nickname || 'Anônimo'}</td>
+              <td>${e.level}</td>
+            </tr>
+          `;
+        } else if (leaderboardSort === 'lines') {
+          rowHTML = `
+            <tr class="lb-row ${i < 3 ? 'lb-top' + (i + 1) : ''}">
+              <td class="lb-rank">${medals[i] || '#' + (i + 1)}</td>
+              <td class="lb-nickname">${e.nickname || 'Anônimo'}</td>
+              <td>${e.lines}</td>
+            </tr>
+          `;
+        }
+        return rowHTML;
+      }).join('');
+    }
+
+    function updateLeaderboardSortLabel() {
+      const labelMap = {
+        'score': 'PONTUAÇÃO',
+        'level': 'NÍVEL',
+        'lines': 'LINHAS'
+      };
+      const label = document.getElementById('leaderboardSortLabel');
+      if (label) {
+        label.textContent = labelMap[leaderboardSort] || 'PONTUAÇÃO';
+      }
+    }
+ 
+function showLeaderboardOverlay() {
+     document.getElementById('leaderboardOverlay').classList.remove('hidden');
+     renderLeaderboardOverlay();
+     updateLeaderboardSortLabel();
+ }
+ 
+function hideLeaderboardOverlay() {
+     document.getElementById('leaderboardOverlay').classList.add('hidden');
+     // Remove active-card class from all cards
+     const cards = ['highscoreCard', 'scoreCard', 'levelCard', 'linesCard'];
+     cards.forEach(id => {
+       const card = document.getElementById(id);
+       if (card) {
+         card.classList.remove('active-card');
+       }
+     });
+ }
+ 
+ 
+ // ── Attract-mode timer ────────────────────────────────────────
 function startAttractTimer() {
   clearTimeout(attractTimer);
   attractTimer = setTimeout(startAttract, ATTRACT_DELAY);
@@ -872,40 +1024,53 @@ function togglePause() {
 }
 
 function triggerGameOver() {
-  if (gameState === 'attract') {
-    // Board got too full during demo – reset and replay after a pause
-    stopAI();
-    board        = createBoard();
-    currentPiece = null;
-    nextPiece    = null;
-    setTimeout(() => { if (gameState === 'attract') { spawnNext(); startAI(); } }, 1800);
-    return;
-  }
-  gameState = 'over';
-  playGameOver();
-  addToLeaderboard(score, level, linesCleared);
-  updateHighscoreUI();
-  document.getElementById('finalScore').textContent = score.toLocaleString('pt-BR');
-  showOverlay('gameOverOverlay');
-  collapseBoard();
-  startAttractTimer();
-}
-
-function collapseBoard() {
-  let r = ROWS - 1;
-  const tick = () => {
-    if (r < 0) return;
-    for (let c = 0; c < COLS; c++) {
-      board[r][c] = { color: '#ef4444', glow: 'rgba(239,68,68,0.5)' };
+    if (gameState === 'attract') {
+        // Board got too full during demo – reset and replay after a pause
+        stopAI();
+        board = createBoard();
+        currentPiece = null;
+        nextPiece = null;
+        setTimeout(() => { if (gameState === 'attract') { spawnNext(); startAI(); } }, 1800);
+        return;
     }
-    drawBoard();
-    r--;
-    setTimeout(tick, 40);
-  };
-  tick();
-}
-
-// ── Mute ─────────────────────────────────────────────────────
+    gameState = 'over';
+    playGameOver();
+    
+    // Check if score qualifies for top 5
+    const lb = loadLeaderboard();
+    const qualifiesForTop5 = lb.length < 5 || score > (lb[4] || { score: 0 }).score;
+    
+    if (qualifiesForTop5) {
+        // Prompt for nickname (max 10 characters)
+        let nickname = '';
+        do {
+            nickname = prompt('Digite seu nickname (máximo 10 caracteres):');
+            if (nickname === null) { // User pressed Cancel
+                nickname = ''; // Use empty nickname
+                break;
+            }
+            nickname = nickname.trim();
+            if (nickname.length > 10) {
+                alert('Nickname deve ter no máximo 10 caracteres. Tente novamente.');
+            }
+        } while (nickname.length > 10);
+        
+        addToLeaderboard(score, level, linesCleared, nickname);
+    } else {
+        addToLeaderboard(score, level, linesCleared);
+    }
+    
+    updateHighscoreUI();
+    document.getElementById('finalScore').textContent = score.toLocaleString('pt-BR');
+    
+    // Instead of showing gameOverOverlay, go directly to start screen
+    hideAllOverlays();
+    showOverlay('startOverlay');
+    collapseBoard();
+     startAttractTimer();
+ }
+ 
+ // ── Mute ─────────────────────────────────────────────────────
 function toggleMute() {
   muted = !muted;
   document.getElementById('muteBtn').textContent = muted ? '🔇' : '🔊';
@@ -989,14 +1154,65 @@ document.getElementById('downBtn').addEventListener('pointerdown', () => {
 });
 
 // ── Init ──────────────────────────────────────────────────────
-(function init() {
-  createParticles();
-  updateHighscoreUI();
-  board = createBoard();
-  showOverlay('startOverlay');
-  startAttractTimer(); // begin 60-second idle countdown
+   (function init() {
+   createParticles();
+   updateHighscoreUI();
+   board = createBoard();
+   showOverlay('startOverlay');
+   startAttractTimer(); // begin 60-second idle countdown
 
-  // Draw empty grid on start
+     // Leaderboard and highscore card listeners
+     const highscoreCard = document.getElementById('highscoreCard');
+     const scoreCard = document.getElementById('scoreCard');
+     const levelCard = document.getElementById('levelCard');
+     const linesCard = document.getElementById('linesCard');
+     const cards = [highscoreCard, scoreCard, levelCard, linesCard];
+
+     function activateCard(card) {
+       cards.forEach(c => c.classList.remove('active-card'));
+       card.classList.add('active-card');
+     }
+
+     highscoreCard.addEventListener('click', function() {
+       if (gameState === 'playing') {
+         togglePause(); // pause the game
+       }
+       leaderboardSort = 'score';
+       activateCard(this);
+       showLeaderboardOverlay();
+     });
+
+     scoreCard.addEventListener('click', function() {
+       leaderboardSort = 'score';
+       activateCard(this);
+       showLeaderboardOverlay();
+     });
+
+     levelCard.addEventListener('click', function() {
+       leaderboardSort = 'level';
+       activateCard(this);
+       showLeaderboardOverlay();
+     });
+
+     linesCard.addEventListener('click', function() {
+       leaderboardSort = 'lines';
+       activateCard(this);
+       showLeaderboardOverlay();
+     });
+
+     // Close leaderboard overlay when clicking on the background
+     document.getElementById('leaderboardOverlay').addEventListener('click', function(e) {
+       if (e.target === this) {
+         hideLeaderboardOverlay();
+       }
+     });
+
+     // Close button in leaderboard overlay
+     document.getElementById('closeLeaderboardBtn').addEventListener('click', function() {
+       hideLeaderboardOverlay();
+     });
+
+   // Draw empty grid on start
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.strokeStyle = 'rgba(255,255,255,0.03)';
   ctx.lineWidth = 0.5;

@@ -86,17 +86,38 @@
             <button class="btn-start" id="resumeBtn">CONTINUAR</button>
           </div>
         </div>
-        <div class="overlay hidden" id="gameOverOverlay">
-          <div class="overlay-content">
-            <div class="overlay-icon">💀</div>
-            <h2 class="overlay-title">GAME OVER</h2>
-            <p class="overlay-subtitle">Pontuação Final</p>
-            <div class="final-score" id="finalScore">0</div>
-            <button class="btn-start" id="restartBtn">JOGAR NOVAMENTE</button>
-          </div>
-        </div>
-      </div>
-    </main>
+         <div class="overlay hidden" id="gameOverOverlay">
+           <div class="overlay-content">
+             <div class="overlay-icon">💀</div>
+             <h2 class="overlay-title">GAME OVER</h2>
+             <p class="overlay-subtitle">Pontuação Final</p>
+             <div class="final-score" id="finalScore">0</div>
+             <button class="btn-start" id="restartBtn">JOGAR NOVAMENTE</button>
+           </div>
+         </div>
+         <!-- Leaderboard Overlay -->
+         <div class="overlay hidden" id="leaderboardOverlay">
+           <div class="overlay-content">
+             <div class="overlay-icon">🏆</div>
+             <h2 class="overlay-title">RANKING</h2>
+             <table class="leaderboard-table">
+               <thead>
+                 <tr>
+                   <th>#</th>
+                   <th>NICKNAME</th>
+                   <th>PONTUAÇÃO</th>
+                   <th>NÍVEL</th>
+                   <th>LINHAS</th>
+                   <th>DATA</th>
+                 </tr>
+               </thead>
+               <tbody id="leaderboardBodyOverlay"></tbody>
+             </table>
+             <button class="btn-start" id="closeLeaderboardBtn">FECHAR</button>
+           </div>
+         </div>
+       </div>
+     </main>
 
     <!-- Right Panel: Next piece + High Score -->
     <aside class="side-panel right-panel">
@@ -107,10 +128,10 @@
         </div>
       </div>
 
-      <div class="info-card highscore-card">
-        <div class="info-label">RECORDE</div>
-        <div class="info-value" id="highscore">0</div>
-      </div>
+       <div class="info-card highscore-card" id="highscoreCard">
+         <div class="info-label">RECORDE</div>
+         <div class="info-value" id="highscore">0</div>
+       </div>
 
       <div class="combo-card hidden" id="comboCard">
         <div class="info-label">COMBO</div>
@@ -158,18 +179,19 @@
   <div class="attract-overlay hidden" id="attractOverlay">
     <div class="attract-top">
       <div class="attract-ranking-title">🏆 TOP 10 PONTUAÇÕES</div>
-      <table class="leaderboard-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>PONTUAÇÃO</th>
-            <th>NÍVEL</th>
-            <th>LINHAS</th>
-            <th>DATA</th>
-          </tr>
-        </thead>
-        <tbody id="leaderboardBody"></tbody>
-      </table>
+       <table class="leaderboard-table">
+         <thead>
+           <tr>
+             <th>#</th>
+             <th>NICKNAME</th>
+             <th>PONTUAÇÃO</th>
+             <th>NÍVEL</th>
+             <th>LINHAS</th>
+             <th>DATA</th>
+           </tr>
+         </thead>
+         <tbody id="leaderboardBody"></tbody>
+       </table>
     </div>
     <div class="attract-middle"></div>
     <div class="attract-bottom">

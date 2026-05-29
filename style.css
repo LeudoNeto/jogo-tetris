@@ -698,14 +698,52 @@ html, body {
   font-family: var(--font-game);
   font-size: 0.78rem;
   letter-spacing: 3px;
-  color: var(--neon-cyan);
-  text-shadow: 0 0 16px rgba(6, 182, 212, 0.6);
-  text-align: center;
-  animation: ctaBlink 0.9s ease-in-out infinite alternate;
+   color: var(--neon-cyan);
+   text-shadow: 0 0 16px rgba(6, 182, 212, 0.6);
+   text-align: center;
+   animation: ctaBlink 0.9s ease-in-out infinite alternate;
+ }
+ 
+ @keyframes ctaBlink {
+   from { opacity: 0.3; transform: scale(0.98); }
+   to   { opacity: 1;   transform: scale(1.02); }
+ }
+ 
+ /* Leaderboard Tabs */
+ .leaderboard-tabs {
+   display: flex;
+   justify-content: center;
+   gap: 10px;
+   margin: 20px 0;
+ }
+ 
+ .tab-btn {
+   background: var(--bg-card);
+   border: 1px solid var(--border);
+   padding: 8px 16px;
+   border-radius: var(--radius-sm);
+   cursor: pointer;
+   transition: all 0.2s;
+   font-family: var(--font-ui);
+   font-size: 0.9rem;
+   color: var(--text-primary);
+ }
+ 
+ .tab-btn:hover {
+   background: var(--bg-card-hover);
+   border-color: var(--border-glow);
+ }
+ 
+ .tab-btn.active {
+   background: var(--neon-purple);
+   color: white;
+   border-color: var(--neon-purple);
+   box-shadow: var(--shadow-glow);
 }
-
-@keyframes ctaBlink {
-  from { opacity: 0.3; transform: scale(0.98); }
-  to   { opacity: 1;   transform: scale(1.02); }
-}
-
+ 
+/* Active card highlight */
+.active-card {
+   border: 2px solid var(--neon-purple);
+   box-shadow: 0 0 10px var(--neon-purple);
+   border-radius: var(--radius-md);
+ }
