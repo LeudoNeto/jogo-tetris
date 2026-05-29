@@ -102,16 +102,15 @@
              <div class="overlay-icon">🏆</div>
              <h2 class="overlay-title">RANKING</h2>
              <table class="leaderboard-table">
-               <thead>
-                 <tr>
-                   <th>#</th>
-                   <th>NICKNAME</th>
-                   <th>PONTUAÇÃO</th>
-                   <th>NÍVEL</th>
-                   <th>LINHAS</th>
-                   <th>DATA</th>
-                 </tr>
-               </thead>
+<thead>
+            <tr>
+              <th>#</th>
+              <th>NICKNAME</th>
+              <th>PONTUAÇÃO</th>
+              <th>NÍVEL</th>
+              <th>LINHAS</th>
+            </tr>
+          </thead>
                <tbody id="leaderboardBodyOverlay"></tbody>
              </table>
              <button class="btn-start" id="closeLeaderboardBtn">FECHAR</button>
@@ -199,8 +198,308 @@
     <div class="attract-bottom">
       <div class="attract-cta">✨ PRESSIONE QUALQUER TECLA PARA JOGAR ✨</div>
     </div>
-  </div>
+</div>
 
-  <script src="game.js"></script>
+   <!-- Multiplayer mode overlay -->
+   <div class="overlay hidden" id="multiplayerOverlay">
+     <div class="multiplayer-wrapper">
+       <!-- Player 1 -->
+       <div class="game-container" data-player="1">
+         <!-- Left Panel: Info -->
+         <aside class="side-panel left-panel">
+           <div class="panel-logo">
+             <h1 class="logo-text">TETRIS</h1>
+             <div class="logo-underline"></div>
+           </div>
+ 
+           <div class="info-card" id="scoreCard1">
+             <div class="info-label">PONTUAÇÃO</div>
+             <div class="info-value" id="score1">0</div>
+           </div>
+ 
+           <div class="info-card" id="levelCard1">
+             <div class="info-label">NÍVEL</div>
+             <div class="info-value" id="level1">1</div>
+           </div>
+ 
+           <div class="info-card" id="linesCard1">
+             <div class="info-label">LINHAS</div>
+             <div class="info-value" id="lines1">0</div>
+           </div>
+ 
+           <div class="controls-info">
+             <div class="controls-title">CONTROLES</div>
+             <div class="control-item">
+               <span class="key">W</span>
+               <span class="key-desc">Mover</span>
+             </div>
+             <div class="control-item">
+               <span class="key">A</span>
+               <span class="key-desc">Mover</span>
+             </div>
+             <div class="control-item">
+               <span class="key">S</span>
+               <span class="key-desc">Mover</span>
+             </div>
+             <div class="control-item">
+               <span class="key">D</span>
+               <span class="key-desc">Mover</span>
+             </div>
+             <div class="control-item">
+               <span class="key">Space</span>
+               <span class="key-desc">Drop</span>
+             </div>
+           </div>
+         </aside>
+ 
+         <!-- Center: Game Board -->
+         <main class="game-board-wrapper">
+           <div class="board-frame">
+             <canvas id="tetrisCanvas1" width="300" height="600"></canvas>
+ 
+             <div class="overlay hidden" id="pauseOverlay1">
+               <div class="overlay-content">
+                 <div class="overlay-icon">⏸️</div>
+                 <h2 class="overlay-title">PAUSADO</h2>
+                 <p class="overlay-subtitle">Pressione P para continuar</p>
+                 <button class="btn-start" id="resumeBtn1">CONTINUAR</button>
+               </div>
+             </div>
+             <div class="overlay hidden" id="gameOverOverlay1">
+               <div class="overlay-content">
+                 <div class="overlay-icon">💀</div>
+                 <h2 class="overlay-title">GAME OVER</h2>
+                 <p class="overlay-subtitle">Pontuação Final</p>
+                 <div class="final-score" id="finalScore1">0</div>
+                 <button class="btn-start" id="restartBtn1">JOGAR NOVAMENTE</button>
+               </div>
+             </div>
+             <!-- Leaderboard Overlay (shared? we can keep same) -->
+             <div class="overlay hidden" id="leaderboardOverlay1">
+               <div class="overlay-content">
+                 <div class="overlay-icon">🏆</div>
+                 <h2 class="overlay-title">RANKING</h2>
+<table class="leaderboard-table">
+                    <thead>
+                      <tr>
+                        <th>#</th>
+                        <th>NICKNAME</th>
+                        <th>PONTUAÇÃO</th>
+                        <th>NÍVEL</th>
+                        <th>LINHAS</th>
+                      </tr>
+                    </thead>
+                    <tbody id="leaderboardBodyOverlay1"></tbody>
+                 </table>
+                 <button class="btn-start" id="closeLeaderboardBtn1">FECHAR</button>
+               </div>
+             </div>
+           </div>
+         </main>
+ 
+         <!-- Right Panel: Next piece + High Score -->
+         <aside class="side-panel right-panel">
+           <div class="next-piece-card">
+             <div class="info-label">PRÓXIMA</div>
+             <div class="next-canvas-wrapper">
+               <canvas id="nextCanvas1" width="120" height="120"></canvas>
+             </div>
+           </div>
+ 
+           <div class="info-card highscore-card" id="highscoreCard1">
+             <div class="info-label">RECORDE</div>
+             <div class="info-value" id="highscore1">0</div>
+           </div>
+ 
+           <div class="combo-card hidden" id="comboCard1">
+             <div class="info-label">COMBO</div>
+             <div class="combo-value" id="comboValue1">x1</div>
+           </div>
+ 
+           <div class="level-progress-wrapper">
+             <div class="info-label">PROGRESSO</div>
+             <div class="progress-bar-track">
+               <div class="progress-bar-fill" id="progressBar1"></div>
+             </div>
+             <div class="progress-text" id="progressText1">0 / 10</div>
+           </div>
+ 
+           <div class="action-buttons">
+             <button class="btn-action" id="pauseBtn1" title="Pausar">
+               <span id="pauseIcon1">⏸</span>
+             </button>
+             <button class="btn-action" id="restartBtnSide1" title="Reiniciar">🔄</button>
+             <button class="btn-action" id="muteBtn1" title="Mudo">🔊</button>
+             <button class="btn-action" id="menuBtn1" title="Menu">☰</button>
+           </div>
+ 
+           <!-- Mobile controls -->
+           <div class="mobile-controls">
+             <div class="mobile-row">
+               <button class="mobile-btn" id="rotateBtn1">↑</button>
+             </div>
+             <div class="mobile-row">
+               <button class="mobile-btn" id="leftBtn1">←</button>
+               <button class="mobile-btn" id="downBtn1">↓</button>
+               <button class="mobile-btn" id="rightBtn1">→</button>
+             </div>
+             <div class="mobile-row">
+               <button class="mobile-btn mobile-drop" id="dropBtn1">DROP</button>
+             </div>
+           </div>
+         </aside>
+       </div>
+ 
+       <!-- Player 2 -->
+       <div class="game-container" data-player="2">
+         <!-- Left Panel: Info -->
+         <aside class="side-panel left-panel">
+           <div class="panel-logo">
+             <h1 class="logo-text">TETRIS</h1>
+             <div class="logo-underline"></div>
+           </div>
+ 
+           <div class="info-card" id="scoreCard2">
+             <div class="info-label">PONTUAÇÃO</div>
+             <div class="info-value" id="score2">0</div>
+           </div>
+ 
+           <div class="info-card" id="levelCard2">
+             <div class="info-label">NÍVEL</div>
+             <div class="info-value" id="level2">1</div>
+           </div>
+ 
+           <div class="info-card" id="linesCard2">
+             <div class="info-label">LINHAS</div>
+             <div class="info-value" id="lines2">0</div>
+           </div>
+ 
+           <div class="controls-info">
+             <div class="controls-title">CONTROLES</div>
+             <div class="control-item">
+               <span class="key">←</span>
+               <span class="key-desc">Mover</span>
+             </div>
+             <div class="control-item">
+               <span class="key">→</span>
+               <span class="key-desc">Mover</span>
+             </div>
+             <div class="control-item">
+               <span class="key">↑</span>
+               <span class="key-desc">Girar</span>
+             </div>
+             <div class="control-item">
+               <span class="key">↓</span>
+               <span class="key-desc">Descer</span>
+             </div>
+             <div class="control-item">
+               <span class="key">Num 0</span>
+               <span class="key-desc">Drop</span>
+             </div>
+           </div>
+         </aside>
+ 
+         <!-- Center: Game Board -->
+         <main class="game-board-wrapper">
+           <div class="board-frame">
+             <canvas id="tetrisCanvas2" width="300" height="600"></canvas>
+ 
+             <div class="overlay hidden" id="pauseOverlay2">
+               <div class="overlay-content">
+                 <div class="overlay-icon">⏸️</div>
+                 <h2 class="overlay-title">PAUSADO</h2>
+                 <p class="overlay-subtitle">Pressione P para continuar</p>
+                 <button class="btn-start" id="resumeBtn2">CONTINUAR</button>
+               </div>
+             </div>
+             <div class="overlay hidden" id="gameOverOverlay2">
+               <div class="overlay-content">
+                 <div class="overlay-icon">💀</div>
+                 <h2 class="overlay-title">GAME OVER</h2>
+                 <p class="overlay-subtitle">Pontuação Final</p>
+                 <div class="final-score" id="finalScore2">0</div>
+                 <button class="btn-start" id="restartBtn2">JOGAR NOVAMENTE</button>
+               </div>
+             </div>
+             <!-- Leaderboard Overlay -->
+             <div class="overlay hidden" id="leaderboardOverlay2">
+               <div class="overlay-content">
+                 <div class="overlay-icon">🏆</div>
+                 <h2 class="overlay-title">RANKING</h2>
+                 <table class="leaderboard-table">
+                   <thead>
+                     <tr>
+                       <th>#</th>
+                       <th>NICKNAME</th>
+                       <th>PONTUAÇÃO</th>
+                       <th>NÍVEL</th>
+                       <th>LINHAS</th>
+                       <th>DATA</th>
+                     </tr>
+                   </thead>
+                   <tbody id="leaderboardBodyOverlay2"></tbody>
+                 </table>
+                 <button class="btn-start" id="closeLeaderboardBtn2">FECHAR</button>
+               </div>
+             </div>
+           </div>
+         </main>
+ 
+         <!-- Right Panel: Next piece + High Score -->
+         <aside class="side-panel right-panel">
+           <div class="next-piece-card">
+             <div class="info-label">PRÓXIMA</div>
+             <div class="next-canvas-wrapper">
+               <canvas id="nextCanvas2" width="120" height="120"></canvas>
+             </div>
+           </div>
+ 
+           <div class="info-card highscore-card" id="highscoreCard2">
+             <div class="info-label">RECORDE</div>
+             <div class="info-value" id="highscore2">0</div>
+           </div>
+ 
+           <div class="combo-card hidden" id="comboCard2">
+             <div class="info-label">COMBO</div>
+             <div class="combo-value" id="comboValue2">x1</div>
+           </div>
+ 
+           <div class="level-progress-wrapper">
+             <div class="info-label">PROGRESSO</div>
+             <div class="progress-bar-track">
+               <div class="progress-bar-fill" id="progressBar2"></div>
+             </div>
+             <div class="progress-text" id="progressText2">0 / 10</div>
+           </div>
+ 
+           <div class="action-buttons">
+             <button class="btn-action" id="pauseBtn2" title="Pausar">
+               <span id="pauseIcon2">⏸</span>
+             </button>
+             <button class="btn-action" id="restartBtnSide2" title="Reiniciar">🔄</button>
+             <button class="btn-action" id="muteBtn2" title="Mudo">🔊</button>
+             <button class="btn-action" id="menuBtn2" title="Menu">☰</button>
+           </div>
+ 
+           <!-- Mobile controls -->
+           <div class="mobile-controls">
+             <div class="mobile-row">
+               <button class="mobile-btn" id="rotateBtn2">↑</button>
+             </div>
+             <div class="mobile-row">
+               <button class="mobile-btn" id="leftBtn2">←</button>
+               <button class="mobile-btn" id="downBtn2">↓</button>
+               <button class="mobile-btn" id="rightBtn2">→</button>
+             </div>
+             <div class="mobile-row">
+               <button class="mobile-btn mobile-drop" id="dropBtn2">DROP</button>
+             </div>
+           </div>
+         </aside>
+       </div>
+     </div>
+   </div>
+ 
+   <script src="game.js"></script>
 </body>
 </html>

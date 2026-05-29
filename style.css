@@ -253,8 +253,31 @@ html, body {
   animation: overlayFadeIn 0.3s ease;
 }
 
+/* Full-screen overlays (start, multiplayer) */
+#startOverlay.overlay,
+#multiplayerOverlay.overlay {
+  position: fixed;
+  inset: 0;
+  border-radius: 0;
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#multiplayerOverlay.overlay {
+  background: var(--bg-deep);
+  z-index: 20;                  /* Above other overlays */
+}
+
+#startOverlay.overlay {
+  z-index: 25;
+}
+
+/* Hidden state - must override above */
 .overlay.hidden {
-  display: none;
+  display: none !important;
 }
 
 @keyframes overlayFadeIn {
@@ -590,6 +613,38 @@ html, body {
   .action-buttons { display: none; }
 }
 
+/* ============================================================
+    Multiplayer wrapper – coloca os dois game-containers lado a lado
+    ============================================================ */
+#multiplayerOverlay .multiplayer-wrapper {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    width: 100%;
+    padding: 16px;
+    box-sizing: border-box;
+}
+
+#multiplayerOverlay .overlay {
+    background: var(--bg-deep);
+}
+
+#multiplayerOverlay .game-container {
+    background: #000;
+}
+
+/* Em telas muito estreitas (menos de 700px) o layout já fica em column
+   graças ao media‑query global. Não precisamos sobrescrever nada aqui,
+   mas garantimos que o gap continue consistente. */
+@media (max-width: 700px) {
+    #multiplayerOverlay .multiplayer-wrapper {
+        flex-direction: column;  /* jogadores ficam um acima do outro */
+        gap: 16px;               /* espaçamento reduzido para telas pequenas */
+    }
+}
+
 /* ── Attract Mode Overlay ── */
 .attract-overlay {
   position: fixed;
@@ -603,29 +658,19 @@ html, body {
 
 .attract-overlay.hidden { display: none; }
 
+.attract-ranking-title {
+  display: none;
+}
+
 .attract-top {
   flex: 0 0 auto;
-  background: linear-gradient(
-    to bottom,
-    rgba(5, 5, 18, 0.98) 0%,
-    rgba(5, 5, 18, 0.96) 85%,
-    rgba(5, 5, 18, 0.5)  100%
-  );
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 28px 20px 20px;
-  border-bottom: 1px solid rgba(124, 58, 237, 0.2);
-}
-
-.attract-ranking-title {
-  font-family: var(--font-game);
-  font-size: 1.1rem;
-  letter-spacing: 5px;
-  color: var(--neon-amber);
-  text-shadow: 0 0 18px rgba(245, 158, 11, 0.55);
-  margin-bottom: 18px;
-  text-align: center;
+  justify-content: center;
+  padding: 20px;
+  border-bottom: none;
 }
 
 /* ── Leaderboard Table ── */

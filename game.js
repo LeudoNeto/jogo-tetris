@@ -11,6 +11,15 @@ const ctx         = canvas.getContext('2d');
 const nextCanvas  = document.getElementById('nextCanvas');
 const nextCtx     = nextCanvas.getContext('2d');
 
+const canvas1     = document.getElementById('tetrisCanvas1');
+const ctx1        = canvas1.getContext('2d');
+const canvas2     = document.getElementById('tetrisCanvas2');
+const ctx2        = canvas2.getContext('2d');
+const nextCanvas1 = document.getElementById('nextCanvas1');
+const nextCtx1    = nextCanvas1.getContext('2d');
+const nextCanvas2 = document.getElementById('nextCanvas2');
+const nextCtx2    = nextCanvas2.getContext('2d');
+
 // Board dimensions
 const COLS      = 10;
 const ROWS      = 20;
@@ -90,6 +99,38 @@ let aiInterval    = null;
 let aiTarget      = null;    // { rotation, x } from getBestMove
 let aiCurrentRot  = 0;
 
+// Shared piece queue to ensure both get same sequence
+let pieceQueue = [];
+function getNextPieceFromQueue() {
+    if (pieceQueue.length === 0) {
+        for (let i = 0; i < 5; i++) pieceQueue.push(randomPiece());
+    }
+    return pieceQueue.shift();
+}
+
+function createPlayerState() {
+    return {
+        board: createBoard(),
+        currentPiece: null,
+        nextPiece: null,
+        score: 0,
+        level: 1,
+        linesCleared: 0,
+        linesThisLvl: 0,
+        dropCounter: 0,
+        dropDelay: 800,
+        combo: 0,
+        comboTimer: null,
+        gameOver: false,
+        paused: false
+    };
+}
+
+// Player states
+let player1 = createPlayerState();
+let player2 = createPlayerState();
+let multiplayerMode = false;
+
 // ── AudioContext (simple synth) ───────────────────────────────
 let audioCtx = null;
 
@@ -164,7 +205,7 @@ function renderLeaderboardTo(tbody) {
     if (!tbody) return;
     const medals = ['🥇', '🥈', '🥉'];
     if (leaderboard.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="lb-empty">Nenhuma pontuação ainda — seja o primeiro!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="lb-empty">Nenhuma pontuação ainda — seja o primeiro!</td></tr>`;
         return;
     }
     tbody.innerHTML = leaderboard.map((e, i) => `
@@ -173,6 +214,7 @@ function renderLeaderboardTo(tbody) {
             <td class="lb-nickname">${e.nickname || 'Anônimo'}</td>
             <td class="lb-score">${e.score.toLocaleString('pt-BR')}</td>
             <td>${e.level}</td>
+            <td>${e.lines}</td>
         </tr>
     `).join('');
 }
@@ -524,18 +566,19 @@ function rotate(shape) {
   return rotated;
 }
 
-function collides(piece, board, dx = 0, dy = 0, shape = null) {
-  const s = shape || piece.shape;
-  for (let r = 0; r < s.length; r++) {
-    for (let c = 0; c < s[r].length; c++) {
-      if (!s[r][c]) continue;
-      const nx = piece.x + c + dx;
-      const ny = piece.y + r + dy;
-      if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
-      if (ny >= 0 && board[ny][nx]) return true;
+function collides(piece, boardParam, dx = 0, dy = 0, shape = null) {
+    const board = boardParam !== undefined ? boardParam : board;
+    const s = shape || piece.shape;
+    for (let r = 0; r < s.length; r++) {
+        for (let c = 0; c < s[r].length; c++) {
+            if (!s[r][c]) continue;
+            const nx = piece.x + c + dx;
+            const ny = piece.y + r + dy;
+            if (nx < 0 || nx >= COLS || ny >= ROWS) return true;
+            if (ny >= 0 && board[ny][nx]) return true;
+        }
     }
-  }
-  return false;
+    return false;
 }
 
 function lockPiece() {
@@ -631,29 +674,161 @@ function flashLines(rows, callback) {
 }
 
 function checkLevelUp() {
-  if (linesThisLvl >= LINES_PER_LVL) {
-    linesThisLvl -= LINES_PER_LVL;
-    level++;
-    dropDelay = Math.max(80, 800 - (level - 1) * 70);
-    playLevelUp();
-    showFloatingText(`NÍVEL ${level}!`, 'level');
-    updateUI();
-  }
+    if (linesThisLvl >= LINES_PER_LVL) {
+        linesThisLvl -= LINES_PER_LVL;
+        level++;
+        dropDelay = Math.max(80, 800 - (level - 1) * 70);
+        playLevelUp();
+        showFloatingText(`NÍVEL ${level}!`, 'level');
+        updateUI();
+    }
+}
+
+function checkLevelUpFor(player) {
+    if (player.linesThisLvl >= LINES_PER_LVL) {
+        player.linesThisLvl -= LINES_PER_LVL;
+        player.level++;
+        player.dropDelay = Math.max(80, 800 - (player.level - 1) * 70);
+        playLevelUp();
+        showFloatingText(`NÍVEL ${player.level}!`, 'level');
+    }
 }
 
 function spawnNext() {
-  currentPiece = nextPiece || randomPiece();
-  nextPiece    = randomPiece();
-  drawNext();
+    currentPiece = nextPiece || randomPiece();
+    nextPiece = randomPiece();
+    drawNext();
 
-  if (collides(currentPiece, board)) {
-    triggerGameOver();
-  }
+    if (collides(currentPiece, board)) {
+        triggerGameOver();
+    }
+}
+
+function spawnNextFor(player) {
+    player.currentPiece = player.nextPiece || getNextPieceFromQueue();
+    player.nextPiece = getNextPieceFromQueue();
+    if (multiplayerMode) drawNextForPlayer(player);
+
+    if (collides(player.currentPiece, player.board)) {
+        triggerGameOverFor(player);
+    }
+}
+
+function lockPieceFor(player) {
+    for (let r = 0; r < player.currentPiece.shape.length; r++) {
+        for (let c = 0; c < player.currentPiece.shape[r].length; c++) {
+            if (!player.currentPiece.shape[r][c]) continue;
+            const ny = player.currentPiece.y + r;
+            const nx = player.currentPiece.x + c;
+            if (ny < 0) {
+                triggerGameOverFor(player);
+                return;
+            }
+            player.board[ny][nx] = { color: player.currentPiece.color, glow: player.currentPiece.glow };
+        }
+    }
+    player.currentPiece = null;
+    clearLinesFor(player);
+}
+
+function clearLinesFor(player) {
+    const full = [];
+    for (let r = ROWS - 1; r >= 0; r--) {
+        if (player.board[r].every(cell => cell !== null)) full.push(r);
+    }
+
+    if (full.length === 0) {
+        player.combo = 0;
+        spawnNextFor(player);
+        return;
+    }
+
+    flashLinesFor(player, full, () => {
+        const fullSet = new Set(full);
+        const remaining = player.board.filter((_, r) => !fullSet.has(r));
+        const emptyRows = Array.from({ length: full.length }, () => Array(COLS).fill(null));
+        player.board.length = 0;
+        player.board.push(...emptyRows, ...remaining);
+
+        const n = full.length;
+        const pts = BASE_SCORES[n] * player.level;
+        player.score += pts;
+        player.linesCleared += n;
+        player.linesThisLvl += n;
+
+        player.combo++;
+        if (player.combo > 1) {
+            const bonus = (player.combo - 1) * 50 * player.level;
+            player.score += bonus;
+            const canvasEl = player === player1 ? canvas1 : canvas2;
+            showFloatingText(`COMBO x${player.combo}! +${bonus}`, 'combo', canvasEl);
+        }
+
+        const labels = { 1: null, 2: 'DOUBLE!', 3: 'TRIPLE!', 4: 'TETRIS!' };
+        const label = labels[n];
+        if (label) {
+            showFloatingText(label, n === 4 ? 'tetris' : n === 3 ? 'triple' : '', player === player1 ? canvas1 : canvas2);
+        }
+
+        showFloatingText(`+${pts}`, '', player === player1 ? canvas1 : canvas2);
+        playLineClear(n);
+        updateUIFor(player, player === player1 ? 1 : 2);
+        checkLevelUpFor(player);
+        spawnNextFor(player);
+    });
+}
+
+function flashLinesFor(player, rows, callback) {
+    const ctx = player === player1 ? ctx1 : ctx2;
+    let count = 0;
+    const max = 4;
+    const tick = () => {
+        rows.forEach(r => {
+            player.board[r].forEach((cell, c) => {
+                player.board[r][c] = count % 2 === 0
+                    ? { color: '#ffffff', glow: 'rgba(255,255,255,0.8)' }
+                    : null;
+            });
+        });
+        drawBoardFor(player);
+        if (player.currentPiece) drawPieceFor(player.currentPiece, player);
+        count++;
+        if (count < max) setTimeout(tick, 60);
+        else callback();
+    };
+    tick();
+}
+
+function triggerGameOverFor(player) {
+    player.gameOver = true;
+    playGameOver();
+    const playerNum = player === player1 ? 1 : 2;
+    document.getElementById(`finalScore${playerNum}`).textContent = player.score.toLocaleString('pt-BR');
+    document.getElementById(`gameOverOverlay${playerNum}`).classList.remove('hidden');
+}
+
+function tryRotateFor(player) {
+    const rotated = rotate(player.currentPiece.shape);
+    for (const [dx, dy] of KICKS) {
+        if (!collides(player.currentPiece, player.board, dx, dy, rotated)) {
+            player.currentPiece.shape = rotated;
+            player.currentPiece.x += dx;
+            player.currentPiece.y += dy;
+            playRotate();
+            return;
+        }
+    }
+}
+
+function getGhostYFor(player) {
+    let dy = 0;
+    while (!collides(player.currentPiece, player.board, 0, dy + 1)) dy++;
+    return player.currentPiece.y + dy;
 }
 
 // ── Wall kick (simple SRS-lite) ───────────────────────────────
 const KICKS = [
-  [0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1],
+    [0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1],
 ];
 
 function tryRotate() {
@@ -678,89 +853,210 @@ function getGhostY() {
 
 // ── Input ─────────────────────────────────────────────────────
 document.addEventListener('keydown', e => {
-  if (gameState === 'attract') { stopAttract(); return; }
-  if (gameState === 'idle' && e.key === 'Enter') { startGame(); return; }
-  if (gameState !== 'playing' && gameState !== 'paused') return;
+    if (gameState === 'attract') { stopAttract(); return; }
+    if (gameState === 'idle' && e.key === 'Enter') { startGame(); return; }
+    if (gameState !== 'playing' && gameState !== 'paused') return;
 
-  if (e.key === 'p' || e.key === 'P') { togglePause(); return; }
-  if (gameState !== 'playing') return;
-  // Ignore movement keys while the piece is being cleared (currentPiece is null
-  // between lockPiece() and spawnNext(), i.e. during the flash animation).
-  if (!currentPiece) return;
+    if (e.key === 'p' || e.key === 'P') { togglePause(); return; }
+    if (gameState !== 'playing') return;
 
-  switch (e.key) {
-    case 'ArrowLeft':
-      e.preventDefault();
-      if (!collides(currentPiece, board, -1)) { currentPiece.x--; playMove(); }
-      break;
-    case 'ArrowRight':
-      e.preventDefault();
-      if (!collides(currentPiece, board, 1)) { currentPiece.x++; playMove(); }
-      break;
-    case 'ArrowDown':
-      e.preventDefault();
-      if (!collides(currentPiece, board, 0, 1)) {
-        currentPiece.y++;
-        score += SOFT_DROP_PTS;
-        updateScoreUI();
-      } else {
-        lockAndNext();
-      }
-      break;
-    case 'ArrowUp':
-      e.preventDefault();
-      tryRotate();
-      break;
-    case ' ':
-      e.preventDefault();
-      hardDrop();
-      break;
-  }
-  drawFrame();
+    if (multiplayerMode) {
+        handleMultiplayerInput(e);
+    } else {
+        if (!currentPiece) return;
+        switch (e.key) {
+            case 'ArrowLeft':
+                e.preventDefault();
+                if (!collides(currentPiece, board, -1)) { currentPiece.x--; playMove(); }
+                break;
+            case 'ArrowRight':
+                e.preventDefault();
+                if (!collides(currentPiece, board, 1)) { currentPiece.x++; playMove(); }
+                break;
+            case 'ArrowDown':
+                e.preventDefault();
+                if (!collides(currentPiece, board, 0, 1)) {
+                    currentPiece.y++;
+                    score += SOFT_DROP_PTS;
+                    updateScoreUI();
+                } else {
+                    lockAndNext();
+}
+function resetPlayer(player, playerNum) {
+    const otherPlayer = playerNum === 1 ? player2 : player1;
+    player.board = createBoard();
+    player.currentPiece = null;
+    player.nextPiece = null;
+    player.score = 0;
+    player.level = 1;
+    player.linesCleared = 0;
+    player.linesThisLvl = 0;
+    player.dropCounter = 0;
+    player.dropDelay = 800;
+    player.combo = 0;
+    if (player.comboTimer) {
+        clearTimeout(player.comboTimer);
+        player.comboTimer = null;
+    }
+    player.gameOver = false;
+    player.paused = false;
+    spawnNextFor(player);
+    updateUIFor(player, playerNum);
+    document.getElementById(`comboCard${playerNum}`).classList.add('hidden');
+    document.getElementById(`gameOverOverlay${playerNum}`).classList.add('hidden');
+}
+                break;
+            case 'ArrowUp':
+                e.preventDefault();
+                tryRotate();
+                break;
+            case ' ':
+                e.preventDefault();
+                hardDrop();
+                break;
+        }
+        drawFrame();
+    }
 });
 
+function handleMultiplayerInput(e) {
+    if (!player1.currentPiece && !player2.currentPiece) return;
+    // Player 1 controls: WASD
+    if (e.key === 'a' || e.key === 'A') {
+        if (player1.currentPiece && !player1.gameOver && !collides(player1.currentPiece, player1.board, -1)) {
+            player1.currentPiece.x--; playMove();
+        }
+    }
+    if (e.key === 'd' || e.key === 'D') {
+        if (player1.currentPiece && !player1.gameOver && !collides(player1.currentPiece, player1.board, 1)) {
+            player1.currentPiece.x++; playMove();
+        }
+    }
+    if (e.key === 'w' || e.key === 'W') {
+        if (player1.currentPiece && !player1.gameOver) tryRotateFor(player1);
+    }
+    if (e.key === 's' || e.key === 'S') {
+        if (player1.currentPiece && !player1.gameOver && !collides(player1.currentPiece, player1.board, 0, 1)) {
+            player1.currentPiece.y++;
+            player1.score += SOFT_DROP_PTS;
+            updateUIFor(player1, 1);
+        } else if (player1.currentPiece && !player1.gameOver) {
+            lockPieceFor(player1);
+        }
+    }
+    // Player 1 hard drop: Space
+    if (e.key === ' ') {
+        e.preventDefault();
+        if (player1.currentPiece && !player1.gameOver) hardDropFor(player1);
+    }
+    // Player 2 controls: Arrow keys
+    if (e.key === 'ArrowLeft') {
+        if (player2.currentPiece && !player2.gameOver && !collides(player2.currentPiece, player2.board, -1)) {
+            player2.currentPiece.x--; playMove();
+        }
+    }
+    if (e.key === 'ArrowRight') {
+        if (player2.currentPiece && !player2.gameOver && !collides(player2.currentPiece, player2.board, 1)) {
+            player2.currentPiece.x++; playMove();
+        }
+    }
+    if (e.key === 'ArrowUp') {
+        if (player2.currentPiece && !player2.gameOver) tryRotateFor(player2);
+    }
+    if (e.key === 'ArrowDown') {
+        if (player2.currentPiece && !player2.gameOver && !collides(player2.currentPiece, player2.board, 0, 1)) {
+            player2.currentPiece.y++;
+            player2.score += SOFT_DROP_PTS;
+            updateUIFor(player2, 2);
+        } else if (player2.currentPiece && !player2.gameOver) {
+            lockPieceFor(player2);
+        }
+    }
+    // Player 2 hard drop: Num 0
+    if (e.key === '0' || e.key === 'Numpad0') {
+        if (player2.currentPiece && !player2.gameOver) {
+            e.preventDefault();
+            hardDropFor(player2);
+        }
+    }
+}
+
+function hardDropFor(player) {
+    let dy = 0;
+    while (!collides(player.currentPiece, player.board, 0, dy + 1)) dy++;
+    player.score += dy * HARD_DROP_PTS;
+    updateUIFor(player, player === player1 ? 1 : 2);
+    player.currentPiece.y += dy;
+    playDrop();
+    lockPieceFor(player);
+}
+
 function hardDrop() {
-  let dy = 0;
-  while (!collides(currentPiece, board, 0, dy + 1)) dy++;
-  score += dy * HARD_DROP_PTS;
-  updateScoreUI();
-  currentPiece.y += dy;
-  playDrop();
-  lockAndNext();
-  drawFrame();
+    let dy = 0;
+    while (!collides(currentPiece, board, 0, dy + 1)) dy++;
+    score += dy * HARD_DROP_PTS;
+    updateScoreUI();
+    currentPiece.y += dy;
+    playDrop();
+    lockAndNext();
+    drawFrame();
 }
 
 function lockAndNext() {
-  lockPiece();
+    lockPiece();
 }
 
-// ── Game Loop ─────────────────────────────────────────────────
 function gameLoop(timestamp) {
-  if (gameState !== 'playing') return;
+    if (gameState !== 'playing') return;
 
-  const delta = timestamp - lastTime;
-  lastTime    = timestamp;
-  dropCounter += delta;
+    const delta = timestamp - lastTime;
+    lastTime    = timestamp;
+    dropCounter += delta;
 
-  // currentPiece is null while the line-clear flash animation is running;
-  // skip the drop tick entirely to avoid a double-lock.
-  if (currentPiece && dropCounter >= dropDelay) {
-    dropCounter = 0;
-    if (!collides(currentPiece, board, 0, 1)) {
-      currentPiece.y++;
-    } else {
-      lockAndNext();
+    if (currentPiece && dropCounter >= dropDelay) {
+        dropCounter = 0;
+        if (!collides(currentPiece, board, 0, 1)) {
+            currentPiece.y++;
+        } else {
+            lockAndNext();
+        }
     }
-  }
 
-  drawFrame();
-  requestAnimationFrame(gameLoop);
+    if (multiplayerMode) {
+        updateMultiplayerLoop(delta);
+    }
+
+    drawFrame();
+    requestAnimationFrame(gameLoop);
+}
+
+function updateMultiplayerLoop(delta) {
+    if (player1.currentPiece && !player1.gameOver && player1.dropCounter >= player1.dropDelay) {
+        player1.dropCounter = 0;
+        if (!collides(player1.currentPiece, player1.board, 0, 1)) {
+            player1.currentPiece.y++;
+        } else {
+            lockPieceFor(player1);
+        }
+    } else if (!player1.gameOver) {
+        player1.dropCounter += delta;
+    }
+    if (player2.currentPiece && !player2.gameOver && player2.dropCounter >= player2.dropDelay) {
+        player2.dropCounter = 0;
+        if (!collides(player2.currentPiece, player2.board, 0, 1)) {
+            player2.currentPiece.y++;
+        } else {
+            lockPieceFor(player2);
+        }
+    } else if (!player2.gameOver) {
+        player2.dropCounter += delta;
+    }
 }
 
 function startLoop() {
-  lastTime    = performance.now();
-  dropCounter = 0;
-  requestAnimationFrame(gameLoop);
+    lastTime    = performance.now();
+    dropCounter = 0;
+    requestAnimationFrame(gameLoop);
 }
 
 // ── Draw ─────────────────────────────────────────────────────
@@ -843,59 +1139,135 @@ function drawBoard() {
 }
 
 function drawPiece(piece, context = ctx, cellSize = CELL, offsetX = 0, offsetY = 0, alpha = 1) {
-  piece.shape.forEach((row, r) => {
-    row.forEach((val, c) => {
-      if (!val) return;
-      drawCell(
-        context,
-        piece.x + c + offsetX,
-        piece.y + r + offsetY,
-        cellSize,
-        piece.color,
-        piece.glow,
-        alpha
-      );
+    piece.shape.forEach((row, r) => {
+        row.forEach((val, c) => {
+            if (!val) return;
+            drawCell(
+                context,
+                piece.x + c + offsetX,
+                piece.y + r + offsetY,
+                cellSize,
+                piece.color,
+                piece.glow,
+                alpha
+            );
+        });
     });
-  });
 }
 
 function drawGhost() {
-  const ghostY = getGhostY();
-  ctx.save();
-  currentPiece.shape.forEach((row, r) => {
-    row.forEach((val, c) => {
-      if (!val) return;
-      const gx = (currentPiece.x + c) * CELL + 1;
-      const gy = (ghostY + r) * CELL + 1;
-      ctx.strokeStyle = currentPiece.color;
-      ctx.lineWidth   = 1;
-      ctx.globalAlpha = 0.25;
-      ctx.beginPath();
-      ctx.roundRect(gx, gy, CELL - 2, CELL - 2, 3);
-      ctx.stroke();
+    const ghostY = getGhostY();
+    ctx.save();
+    currentPiece.shape.forEach((row, r) => {
+        row.forEach((val, c) => {
+            if (!val) return;
+            const gx = (currentPiece.x + c) * CELL + 1;
+            const gy = (ghostY + r) * CELL + 1;
+            ctx.strokeStyle = currentPiece.color;
+            ctx.lineWidth   = 1;
+            ctx.globalAlpha = 0.25;
+            ctx.beginPath();
+            ctx.roundRect(gx, gy, CELL - 2, CELL - 2, 3);
+            ctx.stroke();
+        });
     });
-  });
-  ctx.restore();
+    ctx.restore();
 }
 
 function drawFrame() {
-  drawBoard();
-  if (!currentPiece) return;
-  drawGhost();
-  drawPiece(currentPiece);
+    if (multiplayerMode) {
+        drawFrameMultiplayer();
+    } else {
+        drawBoard();
+        if (!currentPiece) return;
+        drawGhost();
+        drawPiece(currentPiece);
+    }
+}
+
+function drawGhostFor(player) {
+    const ghostY = getGhostYFor(player);
+    const context = player === player1 ? ctx1 : ctx2;
+    context.save();
+    player.currentPiece.shape.forEach((row, r) => {
+        row.forEach((val, c) => {
+            if (!val) return;
+            const gx = (player.currentPiece.x + c) * CELL + 1;
+            const gy = (ghostY + r) * CELL + 1;
+            context.strokeStyle = player.currentPiece.color;
+            context.lineWidth   = 1;
+            context.globalAlpha = 0.25;
+            context.beginPath();
+            context.roundRect(gx, gy, CELL - 2, CELL - 2, 3);
+            context.stroke();
+        });
+    });
+    context.restore();
+}
+
+function drawBoardFor(player) {
+    const context = player === player1 ? ctx1 : ctx2;
+    const targetCanvas = player === player1 ? canvas1 : canvas2;
+    context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+    context.strokeStyle = 'rgba(255,255,255,0.03)';
+    context.lineWidth = 0.5;
+    for (let r = 0; r <= ROWS; r++) {
+        context.beginPath();
+        context.moveTo(0, r * CELL);
+        context.lineTo(targetCanvas.width, r * CELL);
+        context.stroke();
+    }
+    for (let c = 0; c <= COLS; c++) {
+        context.beginPath();
+        context.moveTo(c * CELL, 0);
+        context.lineTo(c * CELL, targetCanvas.height);
+        context.stroke();
+    }
+    for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+            const cell = player.board[r][c];
+            if (cell) drawCell(context, c, r, CELL, cell.color, cell.glow);
+        }
+    }
+}
+
+function drawPieceFor(piece, player) {
+    const context = player === player1 ? ctx1 : ctx2;
+    drawPiece(piece, context);
+}
+
+function drawFrameFor(player) {
+    drawBoardFor(player);
+    if (!player.currentPiece) return;
+    drawGhostFor(player);
+    drawPieceFor(player.currentPiece, player);
+}
+
+function drawFrameMultiplayer() {
+    drawFrameFor(player1);
+    drawFrameFor(player2);
 }
 
 function drawNext() {
-  nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
-  if (!nextPiece) return;
+    nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+    if (!nextPiece) return;
+    const s = nextPiece.shape;
+    const offsetX = (4 - s[0].length) / 2;
+    const offsetY = (4 - s.length) / 2;
+    const tmp = { ...nextPiece, x: offsetX, y: offsetY };
+    drawPiece(tmp, nextCtx, NEXT_CELL, 0, 0);
+}
 
-  const s = nextPiece.shape;
-  const offsetX = (4 - s[0].length) / 2;
-  const offsetY = (4 - s.length) / 2;
-
-  // Temporarily override position for drawing
-  const tmp = { ...nextPiece, x: offsetX, y: offsetY };
-  drawPiece(tmp, nextCtx, NEXT_CELL, 0, 0);
+function drawNextForPlayer(player) {
+    const context = player === player1 ? nextCtx1 : nextCtx2;
+    const targetCanvas = player === player1 ? nextCanvas1 : nextCanvas2;
+    context.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+    if (!player.nextPiece) return;
+    const s = player.nextPiece.shape;
+    const offsetX = (4 - s[0].length) / 2;
+    const offsetY = (4 - s.length) / 2;
+    const tmp = { ...player.nextPiece, x: offsetX, y: offsetY };
+    drawPiece(tmp, context, NEXT_CELL, 0, 0);
 }
 
 // ── UI Updates ────────────────────────────────────────────────
@@ -915,87 +1287,122 @@ function animateBump(id) {
 }
 
 function updateScoreUI() {
-   document.getElementById('score').textContent = score.toLocaleString('pt-BR');
-   animateBump('score');
-   if (gameState !== 'attract' && score > highscore) {
-      highscore = score;
-      localStorage.setItem('tetris_hs', highscore);
-      updateHighscoreUI();
-   }
+    document.getElementById('score').textContent = score.toLocaleString('pt-BR');
+    animateBump('score');
+    if (gameState !== 'attract' && score > highscore) {
+        highscore = score;
+        localStorage.setItem('tetris_hs', highscore);
+        updateHighscoreUI();
+    }
 }
 
 function updateLevelUI() {
-  document.getElementById('level').textContent = level;
+    document.getElementById('level').textContent = level;
 }
 
 function updateLinesUI() {
-  document.getElementById('lines').textContent = linesCleared;
+    document.getElementById('lines').textContent = linesCleared;
 }
 
 function updateHighscoreUI() {
-  document.getElementById('highscore').textContent = highscore.toLocaleString('pt-BR');
+    document.getElementById('highscore').textContent = highscore.toLocaleString('pt-BR');
 }
 
 function updateProgressUI() {
-  const pct = (linesThisLvl / LINES_PER_LVL) * 100;
-  document.getElementById('progressBar').style.width = `${pct}%`;
-  document.getElementById('progressText').textContent = `${linesThisLvl} / ${LINES_PER_LVL}`;
+    const pct = (linesThisLvl / LINES_PER_LVL) * 100;
+    document.getElementById('progressBar').style.width = `${pct}%`;
+    document.getElementById('progressText').textContent = `${linesThisLvl} / ${LINES_PER_LVL}`;
 }
 
 function updateComboUI() {
-  const card = document.getElementById('comboCard');
-  const val  = document.getElementById('comboValue');
-  if (combo > 1) {
-    card.classList.remove('hidden');
-    val.textContent = `x${combo}`;
-    clearTimeout(comboTimer);
-    comboTimer = setTimeout(() => {
-      combo = 0;
-      card.classList.add('hidden');
-    }, 2500);
-  } else {
-    card.classList.add('hidden');
-  }
+    const card = document.getElementById('comboCard');
+    const val  = document.getElementById('comboValue');
+    if (combo > 1) {
+        card.classList.remove('hidden');
+        val.textContent = `x${combo}`;
+        clearTimeout(comboTimer);
+        comboTimer = setTimeout(() => {
+            combo = 0;
+            card.classList.add('hidden');
+        }, 2500);
+    } else {
+        card.classList.add('hidden');
+    }
+}
+
+// Multiplayer UI update functions
+function updateUIFor(player, playerNum) {
+    document.getElementById(`score${playerNum}`).textContent = player.score.toLocaleString('pt-BR');
+    document.getElementById(`level${playerNum}`).textContent = player.level;
+    document.getElementById(`lines${playerNum}`).textContent = player.linesCleared;
+    const pct = (player.linesThisLvl / LINES_PER_LVL) * 100;
+    document.getElementById(`progressBar${playerNum}`).style.width = `${pct}%`;
+    document.getElementById(`progressText${playerNum}`).textContent = `${player.linesThisLvl} / ${LINES_PER_LVL}`;
+}
+
+function updateComboUIFor(player, playerNum) {
+    const card = document.getElementById(`comboCard${playerNum}`);
+    const val = document.getElementById(`comboValue${playerNum}`);
+    if (player.combo > 1) {
+        card.classList.remove('hidden');
+        val.textContent = `x${player.combo}`;
+        clearTimeout(player.comboTimer);
+        player.comboTimer = setTimeout(() => {
+            player.combo = 0;
+            card.classList.add('hidden');
+        }, 2500);
+    } else {
+        card.classList.add('hidden');
+    }
 }
 
 // ── Floating Text ─────────────────────────────────────────────
-function showFloatingText(text, cls = '') {
-  const el   = document.createElement('div');
-  el.className = `float-text ${cls}`;
-  el.textContent = text;
+function showFloatingText(text, cls = '', canvasEl = canvas) {
+    const el = document.createElement('div');
+    el.className = `float-text ${cls}`;
+    el.textContent = text;
 
-  // Position near center of canvas
-  const rect = canvas.getBoundingClientRect();
-  el.style.left = `${rect.left + rect.width / 2 - 60}px`;
-  el.style.top  = `${rect.top  + rect.height / 2 - 20}px`;
+    const rect = canvasEl.getBoundingClientRect();
+    el.style.left = `${rect.left + rect.width / 2 - 60}px`;
+    el.style.top  = `${rect.top  + rect.height / 2 - 20}px`;
 
-  document.getElementById('floatingTexts').appendChild(el);
-  el.addEventListener('animationend', () => el.remove());
+    document.getElementById('floatingTexts').appendChild(el);
+    el.addEventListener('animationend', () => el.remove());
 }
 
 // ── Overlay Management ────────────────────────────────────────
 function showOverlay(id) {
-    const overlays = ['startOverlay', 'pauseOverlay', 'gameOverOverlay', 'attractOverlay'];
+    const overlays = ['startOverlay', 'pauseOverlay', 'gameOverOverlay', 'attractOverlay', 'multiplayerOverlay',
+                      'pauseOverlay1', 'pauseOverlay2', 'gameOverOverlay1', 'gameOverOverlay2',
+                      'leaderboardOverlay1', 'leaderboardOverlay2'];
     overlays.forEach(oid => {
         document.getElementById(oid).classList.toggle('hidden', oid !== id);
     });
-    const gameContainer = document.querySelector('.game-container');
-    if (id === 'startOverlay') {
-        gameContainer.style.display = 'none';
-        startAttractTimer();
+    // Use the main game container (not inside multiplayer overlay)
+    const mainGameContainer = document.querySelector('.game-container:not([data-player])');
+    if (id === 'startOverlay' || id === 'multiplayerOverlay') {
+        if (mainGameContainer) mainGameContainer.style.display = 'none';
+        if (id === 'startOverlay') {
+            startAttractTimer();
+        } else {
+            stopAttractTimer();
+        }
     } else {
-        gameContainer.style.display = 'flex';
+        if (mainGameContainer) mainGameContainer.style.display = 'flex';
         stopAttractTimer();
     }
 }
 
 function hideAllOverlays() {
-    const overlays = ['startOverlay', 'pauseOverlay', 'gameOverOverlay', 'attractOverlay'];
+    const overlays = ['startOverlay', 'pauseOverlay', 'gameOverOverlay', 'attractOverlay', 'multiplayerOverlay',
+                      'pauseOverlay1', 'pauseOverlay2', 'gameOverOverlay1', 'gameOverOverlay2',
+                      'leaderboardOverlay1', 'leaderboardOverlay2'];
     overlays.forEach(oid => {
         document.getElementById(oid).classList.add('hidden');
     });
-    const gameContainer = document.querySelector('.game-container');
-    gameContainer.style.display = 'flex';
+    // Use the main game container (not inside multiplayer overlay)
+    const mainGameContainer = document.querySelector('.game-container:not([data-player])');
+    if (mainGameContainer) mainGameContainer.style.display = 'flex';
     stopAttractTimer();
 }
 
@@ -1025,18 +1432,77 @@ function startGame() {
   startLoop();
 }
 
+function startMultiplayer() {
+    multiplayerMode = true;
+    stopAttract();
+    stopAttractTimer();
+    hideAllOverlays();
+    showOverlay('multiplayerOverlay');
+    gameState = 'playing';
+
+    // Reset player states
+    player1 = createPlayerState();
+    player2 = createPlayerState();
+
+    // Reset shared piece queue
+    pieceQueue = [];
+
+    // Spawn first pieces for both players
+    spawnNextFor(player1);
+    spawnNextFor(player2);
+
+    // Initialize player 1
+    updateUIFor(player1, 1);
+    document.getElementById('comboCard1').classList.add('hidden');
+
+    // Initialize player 2
+    updateUIFor(player2, 2);
+    document.getElementById('comboCard2').classList.add('hidden');
+
+    startLoop();
+}
+
+
 function togglePause() {
     if (gameState === 'playing') {
         gameState = 'paused';
-        showOverlay('pauseOverlay');
-        document.getElementById('pauseIcon').textContent = '▶';
+        if (multiplayerMode) {
+            // Multiplayer mode: hide all overlays, then show multiplayer UI and both pause overlays
+            hideAllOverlays();
+            document.getElementById('multiplayerOverlay').classList.remove('hidden');
+            document.getElementById('pauseOverlay1').classList.remove('hidden');
+            document.getElementById('pauseOverlay2').classList.remove('hidden');
+            // Update pause icons
+            document.getElementById('pauseIcon').textContent = '▶';
+            document.getElementById('pauseIcon1').textContent = '▶';
+            document.getElementById('pauseIcon2').textContent = '▶';
+        } else {
+            // Single player mode
+            showOverlay('pauseOverlay');
+            document.getElementById('pauseIcon').textContent = '▶';
+        }
     } else if (gameState === 'paused') {
         gameState = 'playing';
-        hideAllOverlays();
-        document.getElementById('pauseIcon').textContent = '⏸';
-        lastTime = performance.now();
-        dropCounter = 0;
-        requestAnimationFrame(gameLoop);
+        if (multiplayerMode) {
+            // Hide pause overlays, keep multiplayer UI visible
+            document.getElementById('pauseOverlay1').classList.add('hidden');
+            document.getElementById('pauseOverlay2').classList.add('hidden');
+            // Ensure multiplayerOverlay stays visible (already is)
+            // Update pause icons
+            document.getElementById('pauseIcon').textContent = '⏸';
+            document.getElementById('pauseIcon1').textContent = '⏸';
+            document.getElementById('pauseIcon2').textContent = '⏸';
+            // Restart loop
+            lastTime = performance.now();
+            dropCounter = 0;
+            requestAnimationFrame(gameLoop);
+        } else {
+            hideAllOverlays();
+            document.getElementById('pauseIcon').textContent = '⏸';
+            lastTime = performance.now();
+            dropCounter = 0;
+            requestAnimationFrame(gameLoop);
+        }
     }
 }
 
@@ -1083,7 +1549,6 @@ function triggerGameOver() {
     // Instead of showing gameOverOverlay, go directly to start screen
     hideAllOverlays();
     showOverlay('startOverlay');
-    collapseBoard();
 
  }
  
@@ -1125,54 +1590,245 @@ document.getElementById('menuBtn').addEventListener('click', () => {
   showOverlay('startOverlay');
 });
 document.getElementById('multiplayerBtn').addEventListener('click', () => {
-  alert('Multiplayer mode coming soon!');
+    startMultiplayer();
+});
+
+// Multiplayer overlay controls
+document.getElementById('menuBtn1').addEventListener('click', () => {
+  multiplayerMode = false;
+  showOverlay('startOverlay');
+});
+document.getElementById('menuBtn2').addEventListener('click', () => {
+  multiplayerMode = false;
+  showOverlay('startOverlay');
+});
+document.getElementById('restartBtnSide1').addEventListener('click', () => {
+  if (gameState !== 'idle') startMultiplayer();
+});
+document.getElementById('restartBtnSide2').addEventListener('click', () => {
+  if (gameState !== 'idle') startMultiplayer();
+});
+document.getElementById('pauseBtn1').addEventListener('click', togglePause);
+document.getElementById('pauseBtn2').addEventListener('click', togglePause);
+document.getElementById('muteBtn1').addEventListener('click', toggleMute);
+document.getElementById('muteBtn2').addEventListener('click', toggleMute);
+
+// Leaderboard overlay listeners for multiplayer (optional)
+document.getElementById('highscoreCard1').addEventListener('click', function() {
+  if (gameState === 'playing') {
+    togglePause(); // pause the game
+  }
+  leaderboardSort = 'score';
+  // activateCard(this); // skip for multiplayer
+  showLeaderboardOverlay();
+});
+document.getElementById('scoreCard1').addEventListener('click', function() {
+  leaderboardSort = 'score';
+  // activateCard(this);
+  showLeaderboardOverlay();
+});
+document.getElementById('levelCard1').addEventListener('click', function() {
+  leaderboardSort = 'level';
+  // activateCard(this);
+  showLeaderboardOverlay();
+});
+document.getElementById('linesCard1').addEventListener('click', function() {
+  leaderboardSort = 'lines';
+  // activateCard(this);
+  showLeaderboardOverlay();
+});
+document.getElementById('highscoreCard2').addEventListener('click', function() {
+  if (gameState === 'playing') {
+    togglePause();
+  }
+  leaderboardSort = 'score';
+  // activateCard(this);
+  showLeaderboardOverlay();
+});
+document.getElementById('scoreCard2').addEventListener('click', function() {
+  leaderboardSort = 'score';
+  // activateCard(this);
+  showLeaderboardOverlay();
+});
+document.getElementById('levelCard2').addEventListener('click', function() {
+  leaderboardSort = 'level';
+  // activateCard(this);
+  showLeaderboardOverlay();
+});
+document.getElementById('linesCard2').addEventListener('click', function() {
+  leaderboardSort = 'lines';
+  // activateCard(this);
+  showLeaderboardOverlay();
+});
+
+// Close leaderboard overlay when clicking on the background (multiplayer)
+document.getElementById('leaderboardOverlay1').addEventListener('click', function(e) {
+  if (e.target === this) {
+    hideLeaderboardOverlay();
+  }
+});
+document.getElementById('leaderboardOverlay2').addEventListener('click', function(e) {
+  if (e.target === this) {
+    hideLeaderboardOverlay();
+  }
+});
+
+// Close button in leaderboard overlay (multiplayer)
+document.getElementById('closeLeaderboardBtn1').addEventListener('click', function() {
+  hideLeaderboardOverlay();
+});
+document.getElementById('closeLeaderboardBtn2').addEventListener('click', function() {
+  hideLeaderboardOverlay();
 });
 
 // Mobile controls
 document.getElementById('leftBtn').addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  if (!collides(currentPiece, board, -1)) { currentPiece.x--; playMove(); drawFrame(); }
+    if (gameState !== 'playing') return;
+    if (multiplayerMode) {
+        if (player1.currentPiece && !collides(player1.currentPiece, player1.board, -1)) {
+            player1.currentPiece.x--; playMove();
+            drawFrameFor(player1);
+        }
+    } else if (!collides(currentPiece, board, -1)) {
+        currentPiece.x--; playMove(); drawFrame();
+    }
 });
 document.getElementById('rightBtn').addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  if (!collides(currentPiece, board, 1)) { currentPiece.x++; playMove(); drawFrame(); }
+    if (gameState !== 'playing') return;
+    if (multiplayerMode) {
+        if (player1.currentPiece && !collides(player1.currentPiece, player1.board, 1)) {
+            player1.currentPiece.x++; playMove();
+            drawFrameFor(player1);
+        }
+    } else if (!collides(currentPiece, board, 1)) {
+        currentPiece.x++; playMove(); drawFrame();
+    }
 });
 document.getElementById('downBtn').addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  if (!collides(currentPiece, board, 0, 1)) {
-    currentPiece.y++;
-    score += SOFT_DROP_PTS;
-    updateScoreUI();
-    drawFrame();
-  }
+    if (gameState !== 'playing') return;
+    if (multiplayerMode) {
+        if (player1.currentPiece && !collides(player1.currentPiece, player1.board, 0, 1)) {
+            player1.currentPiece.y++;
+            player1.score += SOFT_DROP_PTS;
+            updateUIFor(player1, 1);
+            drawFrameFor(player1);
+        }
+    } else if (!collides(currentPiece, board, 0, 1)) {
+        currentPiece.y++;
+        score += SOFT_DROP_PTS;
+        updateScoreUI();
+        drawFrame();
+    }
 });
 document.getElementById('rotateBtn').addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  tryRotate();
-  drawFrame();
+    if (gameState !== 'playing') return;
+    if (multiplayerMode) {
+        if (player1.currentPiece) tryRotateFor(player1);
+        drawFrameFor(player1);
+    } else {
+        tryRotate();
+        drawFrame();
+    }
 });
 document.getElementById('dropBtn').addEventListener('click', () => {
-  if (gameState !== 'playing') return;
-  hardDrop();
+    if (gameState !== 'playing') return;
+    if (multiplayerMode) {
+        if (player1.currentPiece) hardDropFor(player1);
+    } else {
+        hardDrop();
+    }
 });
 
 // Long press for mobile down button
 let downInterval = null;
 document.getElementById('downBtn').addEventListener('pointerdown', () => {
-  downInterval = setInterval(() => {
-    if (gameState !== 'playing') return;
-    if (!collides(currentPiece, board, 0, 1)) {
-      currentPiece.y++;
-      score += SOFT_DROP_PTS;
-      updateScoreUI();
-      drawFrame();
-    }
-  }, 80);
+    downInterval = setInterval(() => {
+        if (gameState !== 'playing') return;
+        if (multiplayerMode) {
+            if (player1.currentPiece && !collides(player1.currentPiece, player1.board, 0, 1)) {
+                player1.currentPiece.y++;
+                player1.score += SOFT_DROP_PTS;
+                updateUIFor(player1, 1);
+                drawFrameFor(player1);
+            }
+        } else if (!collides(currentPiece, board, 0, 1)) {
+            currentPiece.y++;
+            score += SOFT_DROP_PTS;
+            updateScoreUI();
+            drawFrame();
+        }
+    }, 80);
 });
 ['pointerup', 'pointerleave'].forEach(ev => {
-  document.getElementById('downBtn').addEventListener(ev, () => {
-    clearInterval(downInterval);
-  });
+    document.getElementById('downBtn').addEventListener(ev, () => {
+        clearInterval(downInterval);
+    });
+});
+
+// Multiplayer mobile controls
+document.getElementById('leftBtn1').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player1.currentPiece && !player1.gameOver && !collides(player1.currentPiece, player1.board, -1)) {
+        player1.currentPiece.x--; playMove();
+        drawFrameFor(player1);
+    }
+});
+document.getElementById('rightBtn1').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player1.currentPiece && !player1.gameOver && !collides(player1.currentPiece, player1.board, 1)) {
+        player1.currentPiece.x++; playMove();
+        drawFrameFor(player1);
+    }
+});
+document.getElementById('downBtn1').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player1.currentPiece && !player1.gameOver && !collides(player1.currentPiece, player1.board, 0, 1)) {
+        player1.currentPiece.y++;
+        player1.score += SOFT_DROP_PTS;
+        updateUIFor(player1, 1);
+        drawFrameFor(player1);
+    }
+});
+document.getElementById('rotateBtn1').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player1.currentPiece && !player1.gameOver) tryRotateFor(player1);
+    drawFrameFor(player1);
+});
+document.getElementById('dropBtn1').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player1.currentPiece && !player1.gameOver) hardDropFor(player1);
+});
+document.getElementById('dropBtn2').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player2.currentPiece) hardDropFor(player2);
+});
+document.getElementById('leftBtn2').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player2.currentPiece && !player2.gameOver && !collides(player2.currentPiece, player2.board, -1)) {
+        player2.currentPiece.x--; playMove();
+        drawFrameFor(player2);
+    }
+});
+document.getElementById('rightBtn2').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player2.currentPiece && !player2.gameOver && !collides(player2.currentPiece, player2.board, 1)) {
+        player2.currentPiece.x++; playMove();
+        drawFrameFor(player2);
+    }
+});
+document.getElementById('downBtn2').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player2.currentPiece && !player2.gameOver && !collides(player2.currentPiece, player2.board, 0, 1)) {
+        player2.currentPiece.y++;
+        player2.score += SOFT_DROP_PTS;
+        updateUIFor(player2, 2);
+        drawFrameFor(player2);
+    }
+});
+document.getElementById('rotateBtn2').addEventListener('click', () => {
+    if (gameState !== 'playing') return;
+    if (player2.currentPiece && !player2.gameOver) tryRotateFor(player2);
+    drawFrameFor(player2);
 });
 
 // ── Init ──────────────────────────────────────────────────────
