@@ -743,7 +743,14 @@ html, body {
  
 /* Active card highlight */
 .active-card {
-   border: 2px solid var(--neon-purple);
-   box-shadow: 0 0 10px var(--neon-purple);
-   border-radius: var(--radius-md);
- }
+    border: 2px solid var(--neon-purple);
+    box-shadow: 0 0 10px var(--neon-purple);
+    border-radius: var(--radius-md);
+}
+
+/* Start screen title */
+#startOverlay .overlay-title {
+    font-size: 3.5rem;
+    letter-spacing: 8px;
+    margin-bottom: 24px;
+}

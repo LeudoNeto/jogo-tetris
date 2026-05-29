@@ -85,7 +85,7 @@ let combo        = 0;
 let comboTimer   = null;
 // ── Attract mode & AI ─────────────────────────────────────────
 let attractTimer  = null;
-const ATTRACT_DELAY = 60000; // ms of inactivity → attract mode
+const ATTRACT_DELAY = 30000; // ms of inactivity → attract mode
 let aiInterval    = null;
 let aiTarget      = null;    // { rotation, x } from getBestMove
 let aiCurrentRot  = 0;
@@ -338,37 +338,40 @@ function stopAttractTimer() {
 
 // ── Attract mode ──────────────────────────────────────────────
 function startAttract() {
-  stopAttractTimer();
-  if (gameState === 'playing') return;
-  board        = createBoard();
-  score        = 0;
-  level        = 1;
-  linesCleared = 0;
-  linesThisLvl = 0;
-  dropDelay    = 550;
-  combo        = 0;
-  currentPiece = null;
-  nextPiece    = null;
-  hideAllOverlays();
-  updateUI();
-  document.getElementById('comboCard').classList.add('hidden');
-  renderLeaderboard();
-  document.getElementById('attractOverlay').classList.remove('hidden');
-  gameState = 'attract';
-  spawnNext();
-  startAI();
+    stopAttractTimer();
+    if (gameState === 'playing') return;
+    board        = createBoard();
+    score        = 0;
+    level        = 1;
+    linesCleared = 0;
+    linesThisLvl = 0;
+    dropDelay    = 550;
+    combo        = 0;
+    currentPiece = null;
+    nextPiece    = null;
+    hideAllOverlays();
+    updateScoreUI();
+    updateLevelUI();
+    updateLinesUI();
+    updateProgressUI();
+    document.getElementById('comboCard').classList.add('hidden');
+    showOverlay('attractOverlay');
+    gameState = 'attract';
+    spawnNext();
+    startAI();
+    renderLeaderboard();
 }
 
 function stopAttract() {
-  if (gameState !== 'attract') return;
-  stopAI();
-  stopAttractTimer();
-  document.getElementById('attractOverlay').classList.add('hidden');
-  board        = createBoard();
-  currentPiece = null;
-  nextPiece    = null;
-  gameState    = 'idle';
-  showOverlay('startOverlay');
+    if (gameState !== 'attract') return;
+    stopAI();
+    stopAttractTimer();
+    document.getElementById('attractOverlay').classList.add('hidden');
+    board        = createBoard();
+    currentPiece = null;
+    nextPiece    = null;
+    gameState    = 'idle';
+    showOverlay('startOverlay');
 }
 
 // ── AI ────────────────────────────────────────────────────────
@@ -912,13 +915,13 @@ function animateBump(id) {
 }
 
 function updateScoreUI() {
-  document.getElementById('score').textContent = score.toLocaleString('pt-BR');
-  animateBump('score');
-  if (score > highscore) {
-    highscore = score;
-    localStorage.setItem('tetris_hs', highscore);
-    updateHighscoreUI();
-  }
+   document.getElementById('score').textContent = score.toLocaleString('pt-BR');
+   animateBump('score');
+   if (gameState !== 'attract' && score > highscore) {
+      highscore = score;
+      localStorage.setItem('tetris_hs', highscore);
+      updateHighscoreUI();
+   }
 }
 
 function updateLevelUI() {
@@ -972,16 +975,30 @@ function showFloatingText(text, cls = '') {
 
 // ── Overlay Management ────────────────────────────────────────
 function showOverlay(id) {
-  ['startOverlay', 'pauseOverlay', 'gameOverOverlay'].forEach(oid => {
-    document.getElementById(oid).classList.toggle('hidden', oid !== id);
-  });
+    const overlays = ['startOverlay', 'pauseOverlay', 'gameOverOverlay', 'attractOverlay'];
+    overlays.forEach(oid => {
+        document.getElementById(oid).classList.toggle('hidden', oid !== id);
+    });
+    const gameContainer = document.querySelector('.game-container');
+    if (id === 'startOverlay') {
+        gameContainer.style.display = 'none';
+        startAttractTimer();
+    } else {
+        gameContainer.style.display = 'flex';
+        stopAttractTimer();
+    }
 }
 
 function hideAllOverlays() {
-  ['startOverlay', 'pauseOverlay', 'gameOverOverlay'].forEach(oid => {
-    document.getElementById(oid).classList.add('hidden');
-  });
+    const overlays = ['startOverlay', 'pauseOverlay', 'gameOverOverlay', 'attractOverlay'];
+    overlays.forEach(oid => {
+        document.getElementById(oid).classList.add('hidden');
+    });
+    const gameContainer = document.querySelector('.game-container');
+    gameContainer.style.display = 'flex';
+    stopAttractTimer();
 }
+
 
 // ── Game Control ──────────────────────────────────────────────
 function startGame() {
@@ -1009,18 +1026,18 @@ function startGame() {
 }
 
 function togglePause() {
-  if (gameState === 'playing') {
-    gameState = 'paused';
-    showOverlay('pauseOverlay');
-    document.getElementById('pauseIcon').textContent = '▶';
-  } else if (gameState === 'paused') {
-    gameState = 'playing';
-    hideAllOverlays();
-    document.getElementById('pauseIcon').textContent = '⏸';
-    lastTime    = performance.now();
-    dropCounter = 0;
-    requestAnimationFrame(gameLoop);
-  }
+    if (gameState === 'playing') {
+        gameState = 'paused';
+        showOverlay('pauseOverlay');
+        document.getElementById('pauseIcon').textContent = '▶';
+    } else if (gameState === 'paused') {
+        gameState = 'playing';
+        hideAllOverlays();
+        document.getElementById('pauseIcon').textContent = '⏸';
+        lastTime = performance.now();
+        dropCounter = 0;
+        requestAnimationFrame(gameLoop);
+    }
 }
 
 function triggerGameOver() {
@@ -1067,7 +1084,7 @@ function triggerGameOver() {
     hideAllOverlays();
     showOverlay('startOverlay');
     collapseBoard();
-     startAttractTimer();
+
  }
  
  // ── Mute ─────────────────────────────────────────────────────
@@ -1104,7 +1121,12 @@ document.getElementById('restartBtnSide').addEventListener('click', () => {
   if (gameState !== 'idle') startGame();
 });
 document.getElementById('muteBtn').addEventListener('click', toggleMute);
-document.getElementById('attractOverlay').addEventListener('click', stopAttract);
+document.getElementById('menuBtn').addEventListener('click', () => {
+  showOverlay('startOverlay');
+});
+document.getElementById('multiplayerBtn').addEventListener('click', () => {
+  alert('Multiplayer mode coming soon!');
+});
 
 // Mobile controls
 document.getElementById('leftBtn').addEventListener('click', () => {
@@ -1159,7 +1181,7 @@ document.getElementById('downBtn').addEventListener('pointerdown', () => {
    updateHighscoreUI();
    board = createBoard();
    showOverlay('startOverlay');
-   startAttractTimer(); // begin 60-second idle countdown
+
 
      // Leaderboard and highscore card listeners
      const highscoreCard = document.getElementById('highscoreCard');

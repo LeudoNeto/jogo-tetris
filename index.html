@@ -13,7 +13,16 @@
 <body>
 
   <!-- Animated background particles -->
-  <div class="bg-particles" id="bgParticles"></div>
+   <div class="bg-particles" id="bgParticles"></div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="overlay-content">
+        <h1 class="overlay-title">TETRIS</h1>
+        <button class="btn-start" id="startBtn">JOGAR</button>
+        <br><br>
+        <button class="btn-start" id="multiplayerBtn">MULTIPLAYER ESPLEHADO</button>
+      </div>
+    </div>
 
   <!-- Main container -->
   <div class="game-container">
@@ -69,15 +78,7 @@
     <main class="game-board-wrapper">
       <div class="board-frame">
         <canvas id="tetrisCanvas" width="300" height="600"></canvas>
-        <!-- Overlay screens -->
-        <div class="overlay" id="startOverlay">
-          <div class="overlay-content">
-            <div class="overlay-icon">🎮</div>
-            <h2 class="overlay-title">PRONTO?</h2>
-            <p class="overlay-subtitle">Pressione ENTER ou clique para começar</p>
-            <button class="btn-start" id="startBtn">INICIAR JOGO</button>
-          </div>
-        </div>
+
         <div class="overlay hidden" id="pauseOverlay">
           <div class="overlay-content">
             <div class="overlay-icon">⏸️</div>
@@ -146,13 +147,14 @@
         <div class="progress-text" id="progressText">0 / 10</div>
       </div>
 
-      <div class="action-buttons">
-        <button class="btn-action" id="pauseBtn" title="Pausar">
-          <span id="pauseIcon">⏸</span>
-        </button>
-        <button class="btn-action" id="restartBtnSide" title="Reiniciar">🔄</button>
-        <button class="btn-action" id="muteBtn" title="Mudo">🔊</button>
-      </div>
+       <div class="action-buttons">
+         <button class="btn-action" id="pauseBtn" title="Pausar">
+           <span id="pauseIcon">⏸</span>
+         </button>
+         <button class="btn-action" id="restartBtnSide" title="Reiniciar">🔄</button>
+         <button class="btn-action" id="muteBtn" title="Mudo">🔊</button>
+         <button class="btn-action" id="menuBtn" title="Menu">☰</button>
+       </div>
 
       <!-- Mobile controls -->
       <div class="mobile-controls">
